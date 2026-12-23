@@ -342,9 +342,10 @@ html[lang="en"] .buyrow .btn,html[lang="en"] .foot-actions .btn{text-transform:u
 #p-personal.bad{border-color:#B31A5B;background:#FFF6FA}
 .cart-pname{display:block;color:var(--deep);margin-top:3px}
 .rev-sec{padding-bottom:46px}
-.rev-item .rev-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
-.rev-item b{font:500 13px/1.5 var(--ar);color:var(--ink)}
-.rev-item .hint{margin:0}
+.rev-list{display:grid;gap:0}
+.rev-item .rev-quote{margin:0;font:400 15px/1.95 var(--ar);color:var(--ink);direction:rtl;text-align:right;unicode-bidi:isolate}
+.rev-item .rev-tr{margin:11px 0 0;padding-top:10px;border-top:1px solid var(--line);direction:ltr;text-align:left;font:400 12.5px/1.75 var(--ar);color:var(--muted)}
+.rev-item .rev-tr b{display:block;font:500 8.5px/1.4 var(--caps);letter-spacing:.2em;text-transform:uppercase;color:#B08C9C;margin-bottom:5px}
 </style>
 </head>
 <body>
@@ -557,7 +558,7 @@ const I18N={
   personal_hint:'Write it exactly how you want it on the piece.',
   personal_req:'Please write the name or initial first.', personal_in_cart:'Name',
   rev_title:'Customer reviews', rev_empty:'We are collecting real customer reviews. As soon as our customers send theirs, they will appear here.',
-  rev_empty_hint:'No reviews or ratings are published yet.', rev_prod:'About', conf_billing:'Billing address', conf_transfer:'Transfer the total on Vodafone Cash or InstaPay, then send the receipt on WhatsApp.',
+  rev_empty_hint:'No reviews or ratings are published yet.', rev_tr:'Translation', rev_prod:'About', conf_billing:'Billing address', conf_transfer:'Transfer the total on Vodafone Cash or InstaPay, then send the receipt on WhatsApp.',
   conf_send:'Send the order on WhatsApp', conf_copy:'Copy the message', conf_show:'Show the message', conf_hide:'Hide the message',
   conf_step_left:'One step left',
   conf_step_sub:'Your order has not reached us yet. Send it on WhatsApp so we can confirm it and start preparing it.',
@@ -617,7 +618,7 @@ const I18N={
   personal_label:'الاسم أو الحرف', personal_ph:'مثال: سارة أو S',
   personal_hint:'اكتبيه زي ما تحبي يظهر على القطعة بالظبط.',
   personal_req:'اكتبي الاسم أو الحرف الأول.', personal_in_cart:'الاسم',
-  rev_title:'آراء العملاء', rev_empty:'بنجمع آراء العملاء الحقيقية. أول ما توصلنا آراء من عميلاتنا هننشرها هنا.',
+  rev_title:'آراء العملاء', rev_empty:'بنجمع آراء العملاء الحقيقية. أول ما توصلنا آراء من عميلاتنا هننشرها هنا.', rev_tr:'الترجمة',
   rev_empty_hint:'مفيش أي تقييم أو نجوم منشورة لحد الآن.', rev_prod:'عن', conf_billing:'عنوان الفاتورة', conf_transfer:'حوّلي الإجمالي على فودافون كاش أو إنستاباي، وابعتيلنا صورة التحويل على واتساب.',
   conf_send:'ابعت الطلب على واتساب', conf_copy:'انسخي الرسالة', conf_show:'شوفي الرسالة', conf_hide:'اقفلي الرسالة',
   conf_step_left:'خطوة واحدة فاضلة',
@@ -1234,11 +1235,10 @@ async function renderReviews(){
     el.innerHTML=`<div class="box rev-empty"><p style="margin:0">${t('rev_empty')}</p><p class="hint" style="margin:8px 0 0">${t('rev_empty_hint')}</p></div>`;
     return;
   }
-  el.innerHTML=list.map(r=>`<div class="box rev-item">
-    <div class="rev-head"><b>${esc(r.name||'')}</b>${r.product?`<span class="hint">${t('rev_prod')} ${esc(r.product)}</span>`:''}</div>
-    <p style="margin:0">${esc(String(r.text||''))}</p>
-    ${r.date?`<p class="hint" style="margin:8px 0 0">${esc(String(r.date))}</p>`:''}
-  </div>`).join('');
+  el.innerHTML='<div class="rev-list">'+list.map(r=>`<article class="box rev-item">
+    <p class="rev-quote" lang="ar" dir="rtl">${esc(String(r.text||''))}</p>
+    ${String(r.en||'').trim()?`<p class="rev-tr" lang="en" dir="ltr"><b>${esc(t('rev_tr'))}</b>${esc(String(r.en))}</p>`:''}
+  </article>`).join('')+'</div>';
 }
 
 </script>
