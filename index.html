@@ -564,6 +564,10 @@ const I18N={
   conf_sent:'Order sent on WhatsApp',
   conf_sent_sub:'If the message did not open or was not sent, tap the button again.',
   conf_resend:'Send the order again on WhatsApp',
+  conf_did_title:'Did you send the message on WhatsApp?',
+  conf_did_sub:'Tap yes once the message is actually sent.',
+  conf_yes:'Yes, I sent it',
+  conf_no:'No, it did not open',
   conf_items:'items', copied:'Copied',
   to_cart:'Added to your bag', region:'Governorate',
   admin:'Store admin', admin_lead:'Add, edit and delete products and prices. Changes are saved to the live store.',
@@ -621,6 +625,10 @@ const I18N={
   conf_sent:'تم إرسال الطلب على واتساب',
   conf_sent_sub:'لو الرسالة مفتحتش أو ما اتبعتتش، اضغطي على الزرار تاني.',
   conf_resend:'ابعتيلنا الطلب على واتساب تاني',
+  conf_did_title:'بعتّي الرسالة على واتساب؟',
+  conf_did_sub:'اضغطي «أيوه» بعد ما الرسالة تتبعت فعلاً.',
+  conf_yes:'أيوه، بعتها',
+  conf_no:'لأ، مفتحتش',
   conf_items:'قطعة', copied:'اتنسخ',
   to_cart:'اتضافت للسلة', region:'المحافظة',
   admin:'إدارة المتجر', admin_lead:'ضيفي وعدّلي وامسحي المنتجات والأسعار. التعديلات بتتحفظ على المتجر المنشور.',
@@ -943,7 +951,7 @@ $('make-order').addEventListener('click',()=>{
   const {sub,ship,total}=orderTotals();
   const o={no:orderNumber(),name,phone,email,addr,notes,regionName:shipName(),ship,sub,total,news:false,lang,
     items:cart.map(i=>{const p=findProduct(i.id);return{name:pname(p),opt:optLabel(i.opt),qty:i.qty,price:priceOf(p,i.opt)||0,...(i.pname?{pname:i.pname}:{})}})};
-  o.wa=buildMessage(o); o.sent=false;
+  o.wa=buildMessage(o); o.sent=false; o.asked=false;
   lastOrder=o; try{sessionStorage.setItem(SS_ORDER,JSON.stringify(o))}catch(e){}
   closeSheet('sheet-order');
   location.hash='#/confirmed';
@@ -978,17 +986,18 @@ function renderConfirmed(){
     </div>
     <div class="panel" id="conf-status">
       <div class="panel-pad">
-        <h3>${o.sent?t('conf_sent'):t('conf_step_left')}</h3>
-        <p class="sub">${o.sent?t('conf_sent_sub'):t('conf_step_sub')}</p>
+        <h3>${o.sent?t('conf_sent'):(o.asked?t('conf_did_title'):t('conf_step_left'))}</h3>
+        <p class="sub">${o.sent?t('conf_sent_sub'):(o.asked?t('conf_did_sub'):t('conf_step_sub'))}</p>
       </div>
       <div class="panel-pad" style="padding-top:0">
-        <a class="btn primary" id="c-send" href="https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(o.wa)}" target="_blank" rel="noopener" style="text-decoration:none;width:100%">${o.sent?t('conf_resend'):t('conf_send')}</a>
+        ${o.asked&&!o.sent?`
+          <button class="btn primary" id="c-yes" type="button" style="width:100%">${t('conf_yes')}</button>
+          <button class="btn" id="c-no" type="button" style="margin-top:8px;width:100%">${t('conf_no')}</button>
+        `:`
+          <a class="btn primary" id="c-send" href="https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(o.wa)}" target="_blank" rel="noopener" style="text-decoration:none;width:100%">${o.sent?t('conf_resend'):t('conf_send')}</a>
+        `}
         <button class="btn" id="c-copy" type="button" style="margin-top:8px;width:100%">${t('conf_copy')}</button>
       </div>
-      <button class="panel-row" id="news-toggle" type="button">
-        <span class="chk" id="news-chk" aria-checked="${o.news?'true':'false'}">${ICON_CHECK}</span>
-        <span>${t('conf_news')}</span>
-      </button>
     </div>
     <div class="panel">
       <div class="panel-pad"><h3>${t('conf_details')}</h3>
@@ -1019,17 +1028,21 @@ function renderConfirmed(){
     </div>
 `;
   $('conf-bar').addEventListener('click',()=>$('conf-sum').classList.toggle('open'));
-  $('c-send').addEventListener('click',()=>{
+  const saveOrder=()=>{try{sessionStorage.setItem(SS_ORDER,JSON.stringify(lastOrder))}catch(e){}};
+  const cSend=$('c-send');
+  if(cSend) cSend.addEventListener('click',()=>{
     if(lastOrder.sent) return;
-    lastOrder.sent=true;
-    try{sessionStorage.setItem(SS_ORDER,JSON.stringify(lastOrder))}catch(e){}
-    cart=[]; saveCart(); renderCart();
-    setTimeout(()=>{renderConfirmed();window.scrollTo(0,0)},350);
+    setTimeout(()=>{ if(!lastOrder.sent){lastOrder.asked=true; saveOrder(); renderConfirmed(); window.scrollTo(0,0);} },350);
   });
-  $('news-toggle').addEventListener('click',()=>{
-    const chk=$('news-chk'); const on=chk.getAttribute('aria-checked')==='true';
-    chk.setAttribute('aria-checked',String(!on)); lastOrder.news=!on;
-    try{sessionStorage.setItem(SS_ORDER,JSON.stringify(lastOrder))}catch(e){}
+  const cYes=$('c-yes');
+  if(cYes) cYes.addEventListener('click',()=>{
+    lastOrder.sent=true; lastOrder.asked=true; saveOrder();
+    cart=[]; saveCart(); renderCart();
+    renderConfirmed(); window.scrollTo(0,0);
+  });
+  const cNo=$('c-no');
+  if(cNo) cNo.addEventListener('click',()=>{
+    lastOrder.asked=false; saveOrder(); renderConfirmed(); window.scrollTo(0,0);
   });
   $('c-toggle').addEventListener('click',()=>{
     const w=$('c-wa'); w.hidden=!w.hidden;
