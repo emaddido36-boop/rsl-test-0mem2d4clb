@@ -346,6 +346,9 @@ html[lang="en"] .buyrow .btn,html[lang="en"] .foot-actions .btn{text-transform:u
 .rev-item .rev-quote{margin:0;font:400 15px/1.95 var(--ar);color:var(--ink);direction:rtl;text-align:right;unicode-bidi:isolate}
 .rev-item .rev-tr{margin:11px 0 0;padding-top:10px;border-top:1px solid var(--line);direction:ltr;text-align:left;font:400 12.5px/1.75 var(--ar);color:var(--muted)}
 .rev-item .rev-tr b{display:block;font:500 8.5px/1.4 var(--caps);letter-spacing:.2em;text-transform:uppercase;color:#B08C9C;margin-bottom:5px}
+.rev-shots{display:grid;gap:12px}
+.rev-shot{margin:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#0b141a;box-shadow:0 10px 28px rgba(0,0,0,.05)}
+.rev-shot img{display:block;width:100%;height:auto}
 </style>
 </head>
 <body>
@@ -1223,22 +1226,11 @@ function openEditor(idx){
 
 
 /* ====== آراء العملاء ====== */
-async function renderReviews(){
+const REVIEW_SHOTS=['reviews/rev-1.jpg','reviews/rev-2.jpg','reviews/rev-3.jpg','reviews/rev-4.jpg','reviews/rev-5.jpg'];
+function renderReviews(){
   const el=$('rev-body'); if(!el) return;
   const ti=$('rev-title'); if(ti) ti.textContent=t('rev_title');
-  let list=[];
-  try{
-    const r=await fetch('data/reviews.json',{cache:'no-store'});
-    if(r.ok){const j=await r.json(); if(j&&Array.isArray(j.reviews)) list=j.reviews.filter(x=>x&&String(x.text||'').trim())}
-  }catch(e){}
-  if(!list.length){
-    el.innerHTML=`<div class="box rev-empty"><p style="margin:0">${t('rev_empty')}</p><p class="hint" style="margin:8px 0 0">${t('rev_empty_hint')}</p></div>`;
-    return;
-  }
-  el.innerHTML='<div class="rev-list">'+list.map(r=>`<article class="box rev-item">
-    <p class="rev-quote" lang="ar" dir="rtl">${esc(String(r.text||''))}</p>
-    ${String(r.en||'').trim()?`<p class="rev-tr" lang="en" dir="ltr"><b>${esc(t('rev_tr'))}</b>${esc(String(r.en))}</p>`:''}
-  </article>`).join('')+'</div>';
+  el.innerHTML='<div class="rev-shots">'+REVIEW_SHOTS.map((s,i)=>'<figure class="rev-shot"><img src="'+s+'" alt="review '+(i+1)+'" loading="lazy" decoding="async"></figure>').join('')+'</div>';
 }
 
 </script>
