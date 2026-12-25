@@ -928,20 +928,37 @@ function orderNumber(){
   return 'RSL-'+o;
 }
 function buildMessage(o){
-  const lines=o.items.map(i=>`${i.name}${i.opt?` — ${i.opt}`:''}${i.pname?` (${lang==='ar'?'الاسم':'Name'}: ${i.pname})`:''} × ${i.qty} — ${i.price*i.qty} ${lang==='ar'?'ج.م':'EGP'}`);
-  const out=[(lang==='ar'?'طلب جديد من موقع ROSALIE':'New order from ROSALIE'),`#${o.no}`,'',
-    (lang==='ar'?'الاسم: ':'Name: ')+o.name,(lang==='ar'?'الموبايل: ':'Mobile: ')+o.phone];
-  if(o.email)out.push((lang==='ar'?'الإيميل: ':'Email: ')+o.email);
-  out.push((lang==='ar'?'العنوان: ':'Address: ')+o.addr);
-  if(SHOW_SHIPPING)out.push((lang==='ar'?'المحافظة: ':'Governorate: ')+o.regionName);
-  out.push('',(lang==='ar'?'الطلب:':'Items:'),...lines,'',
-    (lang==='ar'?'إجمالي المنتجات: ':'Subtotal: ')+o.sub+' '+(lang==='ar'?'ج.م':'EGP'));
-  if(SHOW_SHIPPING)out.push((lang==='ar'?'الشحن: ':'Shipping: ')+o.ship+' '+(lang==='ar'?'ج.م':'EGP'));
-  out.push((lang==='ar'?'الإجمالي: ':'Total: ')+o.total+' '+(lang==='ar'?'ج.م':'EGP'),'',
-    (lang==='ar'?'الدفع: هحوّل ':'Payment: I will transfer ')+o.total+(lang==='ar'?' ج.م على فودافون كاش أو إنستاباي وأبعت صورة التحويل':' EGP by Vodafone Cash or InstaPay and send the receipt'));
-  if(o.notes)out.push((lang==='ar'?'ملاحظات: ':'Notes: ')+o.notes);
+  const A=lang==='ar', U=A?'ج.م':'EGP', SEP='\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501';
+  const items=o.items.map(i=>{
+    const label=i.hasBox?(i.optKey==='box'?(A?'بالبوكس':'With box'):(A?'بدون بوكس':'Without box')):(A?'السعر':'Price');
+    const nm=i.name+(i.pname?(A?' (الاسم: ':' (Name: ')+i.pname+')':'');
+    return [(A?'الصنف: ':'Item: ')+nm,(A?'العدد: ':'Qty: ')+i.qty,label+': '+(i.price*i.qty)+' '+U].join('\n');
+  }).join('\n\n');
+  const out=[
+    (A?'\u{1F6CD}\uFE0F طلب جديد من ROSALIE':'\u{1F6CD}\uFE0F New order from ROSALIE'),
+    '#'+o.no,
+    '',
+    (A?'\u{1F464} الاسم: ':'\u{1F464} Name: ')+o.name,
+    (A?'\u{1F4F1} الموبايل: ':'\u{1F4F1} Mobile: ')+o.phone,
+    (A?'\u{1F4CD} العنوان: ':'\u{1F4CD} Address: ')+o.addr,
+    (A?'\u{1F3D9}\uFE0F المحافظة: ':'\u{1F3D9}\uFE0F Governorate: ')+o.regionName,
+    '',
+    SEP,
+    (A?'تفاصيل الطلب':'Order details'),
+    SEP,
+    '',
+    items,
+    '',
+    SEP,
+    (A?'إجمالي الأصناف: ':'Items total: ')+o.sub+' '+U,
+    (A?'مصاريف الشحن: ':'Shipping: ')+o.ship+' '+U,
+    (A?'الإجمالي: ':'Total: ')+o.total+' '+U,
+    '',
+    (A?'الدفع: فودافون كاش أو إنستاباي، ويبعت صورة التحويل':'Payment: Vodafone Cash or InstaPay, and send the transfer receipt')
+  ];
   return out.join('\n');
 }
+
 $('make-order').addEventListener('click',()=>{
   const err=$('order-err'); err.hidden=true;
   const name=$('f-name').value.trim();
@@ -954,7 +971,7 @@ $('make-order').addEventListener('click',()=>{
   if(addr.length<8){err.textContent=t('err_addr');err.hidden=false;return}
   const {sub,ship,total}=orderTotals();
   const o={no:orderNumber(),name,phone,email,addr,notes,regionName:shipName(),ship,sub,total,news:false,lang,
-    items:cart.map(i=>{const p=findProduct(i.id);return{name:pname(p),opt:(p.price!=null&&p.boxPrice!=null)?optLabel(i.opt):'',qty:i.qty,price:priceOf(p,i.opt)||0,...(i.pname?{pname:i.pname}:{})}})};
+    items:cart.map(i=>{const p=findProduct(i.id);return{name:pname(p),opt:(p.price!=null&&p.boxPrice!=null)?optLabel(i.opt):'',optKey:i.opt,hasBox:(p.price!=null&&p.boxPrice!=null),qty:i.qty,price:priceOf(p,i.opt)||0,...(i.pname?{pname:i.pname}:{})}})};
   o.wa=buildMessage(o); o.sent=false; o.asked=false;
   lastOrder=o; try{sessionStorage.setItem(SS_ORDER,JSON.stringify(o))}catch(e){}
   closeSheet('sheet-order');
