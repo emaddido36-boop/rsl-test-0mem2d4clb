@@ -349,6 +349,23 @@ html[lang="en"] .buyrow .btn,html[lang="en"] .foot-actions .btn{text-transform:u
 .rev-shots{display:grid;gap:12px}
 .rev-shot{margin:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#0b141a;box-shadow:0 10px 28px rgba(0,0,0,.05)}
 .rev-shot img{display:block;width:100%;height:auto}
+
+/* ====== payment notice before confirming ====== */
+.paynote{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:16px}
+.paynote[hidden]{display:none}
+.paynote-bg{position:absolute;inset:0;background:#42000ED9}
+.paynote-card{position:relative;width:min(460px,100%);max-height:92dvh;overflow:auto;background:var(--bg);border:2px solid var(--deep);border-radius:14px;padding:22px 20px calc(20px + env(safe-area-inset-bottom));box-shadow:0 24px 60px rgba(66,0,14,.38);text-align:center;animation:pnpop .2s ease-out}
+@keyframes pnpop{from{transform:scale(.96);opacity:.55}to{transform:none;opacity:1}}
+.pn-badge{width:54px;height:54px;margin:0 auto 12px;border-radius:50%;background:var(--deep);color:#fff;display:grid;place-items:center;font:700 28px/1 var(--ar)}
+.pn-title{margin:0 0 10px;font:700 26px/1.35 var(--ar);color:var(--deep)}
+.pn-line{margin:0 0 16px;font:500 18px/1.75 var(--ar);color:var(--ink)}
+.pn-amount{background:var(--pink3);border:1px solid var(--line-2);border-radius:12px;padding:12px 14px;margin:0 0 12px}
+.pn-amt-label{display:block;font:500 11px/1.4 var(--caps);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.pn-amount b{font:700 30px/1.2 var(--ar);color:var(--deep)}
+.pn-methods{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 18px}
+.pn-methods span{background:#fff;border:1px solid var(--line-2);border-radius:999px;padding:7px 14px;font:500 14px/1.4 var(--ar);color:var(--deep)}
+.pn-btn{width:100%;min-height:56px;border-radius:10px;background:var(--deep);color:#fff;font:700 18px/1.3 var(--ar);border:0;padding:14px 18px}
+.pn-btn:active{transform:scale(.99)}
 </style>
 </head>
 <body>
@@ -448,6 +465,18 @@ html[lang="en"] .buyrow .btn,html[lang="en"] .foot-actions .btn{text-transform:u
   </div>
   <div class="tiny" data-i18n="foot_tiny">إكسسوارات بتتعمل بإيدينا · نسخة تجريبية للعرض</div>
 </footer>
+
+<div class="paynote" id="pay-note" hidden>
+  <div class="paynote-bg"></div>
+  <div class="paynote-card" role="alertdialog" aria-modal="true" aria-labelledby="pn-title">
+    <div class="pn-badge" aria-hidden="true">!</div>
+    <h2 class="pn-title" id="pn-title"></h2>
+    <p class="pn-line" id="pn-line"></p>
+    <div class="pn-amount"><span class="pn-amt-label" id="pn-amt-label"></span><b id="pn-amount"></b></div>
+    <div class="pn-methods" id="pn-methods"></div>
+    <button class="pn-btn" id="pn-ok" type="button"></button>
+  </div>
+</div>
 
 <div class="sheet" id="sheet-search" hidden>
   <div class="sheet-bg" data-close="sheet-search"></div>
@@ -960,6 +989,27 @@ function buildMessage(o){
   return out.join('\n');
 }
 
+let payNoteCb=null;
+function showPayNote(total,cb){
+  const A=lang==='ar';
+  payNoteCb=cb;
+  $('pn-title').textContent=A?'مهم قبل تأكيد الطلب':'Important before you confirm';
+  $('pn-line').textContent=A?'الطلب مش هيتجهز غير بعد تحويل المبلغ وإرسال صورة التحويل على واتساب.':'Your order is not prepared until you transfer the amount and send the receipt on WhatsApp.';
+  $('pn-amt-label').textContent=A?'المبلغ المطلوب تحويله':'Amount to transfer';
+  $('pn-amount').textContent=money(total);
+  const m=[];
+  if(DATA.settings.vodafone)m.push(A?'فودافون كاش':'Vodafone Cash');
+  if(DATA.settings.instapay)m.push(A?'إنستاباي':'InstaPay');
+  if(!m.length)m.push(A?'فودافون كاش':'Vodafone Cash');
+  $('pn-methods').innerHTML=m.map(x=>`<span>${esc(x)}</span>`).join('');
+  $('pn-ok').textContent=A?'فهمت، كمّل الطلب':'Got it, continue the order';
+  $('pay-note').hidden=false; document.body.classList.add('locked');
+  setTimeout(()=>{try{$('pn-ok').focus()}catch(e){}},60);
+}
+$('pn-ok').addEventListener('click',()=>{
+  $('pay-note').hidden=true; document.body.classList.remove('locked');
+  const cb=payNoteCb; payNoteCb=null; if(cb)cb();
+});
 $('make-order').addEventListener('click',()=>{
   const err=$('order-err'); err.hidden=true;
   const name=$('f-name').value.trim();
@@ -971,12 +1021,14 @@ $('make-order').addEventListener('click',()=>{
   if(phone.length<10){err.textContent=t('err_phone');err.hidden=false;return}
   if(addr.length<8){err.textContent=t('err_addr');err.hidden=false;return}
   const {sub,ship,total}=orderTotals();
-  const o={no:orderNumber(),name,phone,email,addr,notes,regionName:shipName(),ship,sub,total,news:false,lang,
-    items:cart.map(i=>{const p=findProduct(i.id);return{name:pname(p),opt:(p.price!=null&&p.boxPrice!=null)?optLabel(i.opt):'',optKey:i.opt,hasBox:(p.price!=null&&p.boxPrice!=null),qty:i.qty,price:priceOf(p,i.opt)||0,...(i.pname?{pname:i.pname}:{})}})};
-  o.wa=buildMessage(o); o.sent=false; o.asked=false;
-  lastOrder=o; try{sessionStorage.setItem(SS_ORDER,JSON.stringify(o))}catch(e){}
-  closeSheet('sheet-order');
-  location.hash='#/confirmed';
+  showPayNote(total,()=>{
+    const o={no:orderNumber(),name,phone,email,addr,notes,regionName:shipName(),ship,sub,total,news:false,lang,
+      items:cart.map(i=>{const p=findProduct(i.id);return{name:pname(p),opt:(p.price!=null&&p.boxPrice!=null)?optLabel(i.opt):'',optKey:i.opt,hasBox:(p.price!=null&&p.boxPrice!=null),qty:i.qty,price:priceOf(p,i.opt)||0,...(i.pname?{pname:i.pname}:{})}})};
+    o.wa=buildMessage(o); o.sent=false; o.asked=false;
+    lastOrder=o; try{sessionStorage.setItem(SS_ORDER,JSON.stringify(o))}catch(e){}
+    closeSheet('sheet-order');
+    location.hash='#/confirmed';
+  });
 });
 
 /* ====== صفحة التأكيد ====== */
