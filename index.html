@@ -362,8 +362,10 @@ html[lang="en"] .buyrow .btn,html[lang="en"] .foot-actions .btn{text-transform:u
 .pn-amount{background:var(--pink3);border:1px solid var(--line-2);border-radius:12px;padding:12px 14px;margin:0 0 12px}
 .pn-amt-label{display:block;font:500 11px/1.4 var(--caps);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
 .pn-amount b{font:700 30px/1.2 var(--ar);color:var(--deep)}
-.pn-methods{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 18px}
-.pn-methods span{background:#fff;border:1px solid var(--line-2);border-radius:999px;padding:7px 14px;font:500 14px/1.4 var(--ar);color:var(--deep)}
+.pn-strong{font-weight:700;color:var(--deep)}
+.pn-num{margin:0 0 14px;padding:10px 12px;background:#fff;border:1px solid var(--line-2);border-radius:10px;font:700 22px/1.4 var(--caps);letter-spacing:.06em;color:var(--deep)}
+.pn-num #pn-num{direction:ltr;unicode-bidi:isolate;user-select:all;-webkit-user-select:all;cursor:text}
+.pn-details{margin:0 0 18px;padding:10px 12px;background:var(--pink3);border:1px solid var(--line-2);border-radius:10px;font-size:15.5px;color:var(--deep)}
 .pn-btn{width:100%;min-height:56px;border-radius:10px;background:var(--deep);color:#fff;font:700 18px/1.3 var(--ar);border:0;padding:14px 18px}
 .pn-btn:active{transform:scale(.99)}
 </style>
@@ -471,9 +473,14 @@ html[lang="en"] .buyrow .btn,html[lang="en"] .foot-actions .btn{text-transform:u
   <div class="paynote-card" role="alertdialog" aria-modal="true" aria-labelledby="pn-title">
     <div class="pn-badge" aria-hidden="true">!</div>
     <h2 class="pn-title" id="pn-title"></h2>
-    <p class="pn-line" id="pn-line"></p>
+    <p class="pn-line" id="pn-l1"></p>
+    <p class="pn-line pn-strong" id="pn-l2"></p>
     <div class="pn-amount"><span class="pn-amt-label" id="pn-amt-label"></span><b id="pn-amount"></b></div>
-    <div class="pn-methods" id="pn-methods"></div>
+    <p class="pn-line" id="pn-methods"></p>
+    <p class="pn-num"><span id="pn-num" dir="ltr"></span> <span class="pn-heart" aria-hidden="true">💗</span></p>
+    <p class="pn-line pn-strong" id="pn-l3"></p>
+    <p class="pn-line" id="pn-l4"></p>
+    <p class="pn-line pn-details" id="pn-l5"></p>
     <button class="pn-btn" id="pn-ok" type="button"></button>
   </div>
 </div>
@@ -994,14 +1001,19 @@ function showPayNote(total,cb){
   const A=lang==='ar';
   payNoteCb=cb;
   $('pn-title').textContent=A?'مهم قبل تأكيد الطلب':'Important before you confirm';
-  $('pn-line').textContent=A?'الطلب مش هيتجهز غير بعد تحويل المبلغ وإرسال صورة التحويل على واتساب.':'Your order is not prepared until you transfer the amount and send the receipt on WhatsApp.';
+  $('pn-l1').textContent=A?'لتأكيد الأوردر بتحوّل ديبوزت':'To confirm your order you pay a deposit';
+  $('pn-l2').textContent=A?'نص المبلغ أو كله':'Part of the amount or all of it';
   $('pn-amt-label').textContent=A?'المبلغ المطلوب تحويله':'Amount to transfer';
   $('pn-amount').textContent=money(total);
   const m=[];
-  if(DATA.settings.vodafone)m.push(A?'فودافون كاش':'Vodafone Cash');
+  if(DATA.settings.vodafone)m.push(A?'فودافون كاش (محفظة)':'Vodafone Cash (wallet)');
   if(DATA.settings.instapay)m.push(A?'إنستاباي':'InstaPay');
-  if(!m.length)m.push(A?'فودافون كاش':'Vodafone Cash');
-  $('pn-methods').innerHTML=m.map(x=>`<span>${esc(x)}</span>`).join('');
+  if(!m.length)m.push(A?'فودافون كاش (محفظة)':'Vodafone Cash (wallet)');
+  $('pn-methods').textContent=m.join(A?' أو ':' or ');
+  $('pn-num').textContent=(DATA.settings.vodafone||DATA.settings.instapay||'01150472500').trim();
+  $('pn-l3').textContent=A?'بيتم تأكيد الأوردر بعد الديبوزت.':'The order is confirmed after the deposit.';
+  $('pn-l4').textContent=A?'ابعت سكرين التحويل وتحته البيانات:':'Send the transfer screenshot with these details below:';
+  $('pn-l5').textContent=A?'الاسم / الرقم / المحافظة / المنطقة / العنوان':'Name / Number / Governorate / Area / Address';
   $('pn-ok').textContent=A?'فهمت، كمّل الطلب':'Got it, continue the order';
   $('pay-note').hidden=false; document.body.classList.add('locked');
   setTimeout(()=>{try{$('pn-ok').focus()}catch(e){}},60);
