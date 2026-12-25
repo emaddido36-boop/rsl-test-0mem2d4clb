@@ -956,6 +956,7 @@ function buildMessage(o){
     '',
     (A?'الدفع: فودافون كاش أو إنستاباي، ويبعت صورة التحويل':'Payment: Vodafone Cash or InstaPay, and send the transfer receipt')
   ];
+  if(o.notes) out.push((A?'\u{1F4DD} ملاحظات: ':'\u{1F4DD} Notes: ')+o.notes);
   return out.join('\n');
 }
 
