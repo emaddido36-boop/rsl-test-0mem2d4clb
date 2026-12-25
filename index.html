@@ -864,7 +864,7 @@ function renderCart(){
       ${p.img?`<img src="${esc(p.img)}" alt="">`:'<div class="ph"></div>'}
       <div>
         <div class="total-row"><h3>${esc(pname(p))}</h3><span class="line-price">${money((priceOf(p,i.opt)||0)*i.qty)}</span></div>
-        <span class="cart-opt">${optLabel(i.opt)}</span>
+        ${(p.price!=null&&p.boxPrice!=null)?`<span class="cart-opt">${optLabel(i.opt)}</span>`:''}
         ${i.pname?`<span class="cart-opt cart-pname">${t('personal_in_cart')}: ${esc(i.pname)}</span>`:''}
         <div class="cart-row">
           <div class="qty">
@@ -928,7 +928,7 @@ function orderNumber(){
   return 'RSL-'+o;
 }
 function buildMessage(o){
-  const lines=o.items.map(i=>`${i.qty} × ${i.name} (${i.opt})${i.pname?` — ${lang==='ar'?'الاسم':'Name'}: ${i.pname}`:''} — ${i.price*i.qty} ${lang==='ar'?'ج.م':'EGP'}`);
+  const lines=o.items.map(i=>`${i.name}${i.opt?` — ${i.opt}`:''}${i.pname?` (${lang==='ar'?'الاسم':'Name'}: ${i.pname})`:''} × ${i.qty} — ${i.price*i.qty} ${lang==='ar'?'ج.م':'EGP'}`);
   const out=[(lang==='ar'?'طلب جديد من موقع ROSALIE':'New order from ROSALIE'),`#${o.no}`,'',
     (lang==='ar'?'الاسم: ':'Name: ')+o.name,(lang==='ar'?'الموبايل: ':'Mobile: ')+o.phone];
   if(o.email)out.push((lang==='ar'?'الإيميل: ':'Email: ')+o.email);
@@ -954,7 +954,7 @@ $('make-order').addEventListener('click',()=>{
   if(addr.length<8){err.textContent=t('err_addr');err.hidden=false;return}
   const {sub,ship,total}=orderTotals();
   const o={no:orderNumber(),name,phone,email,addr,notes,regionName:shipName(),ship,sub,total,news:false,lang,
-    items:cart.map(i=>{const p=findProduct(i.id);return{name:pname(p),opt:optLabel(i.opt),qty:i.qty,price:priceOf(p,i.opt)||0,...(i.pname?{pname:i.pname}:{})}})};
+    items:cart.map(i=>{const p=findProduct(i.id);return{name:pname(p),opt:(p.price!=null&&p.boxPrice!=null)?optLabel(i.opt):'',qty:i.qty,price:priceOf(p,i.opt)||0,...(i.pname?{pname:i.pname}:{})}})};
   o.wa=buildMessage(o); o.sent=false; o.asked=false;
   lastOrder=o; try{sessionStorage.setItem(SS_ORDER,JSON.stringify(o))}catch(e){}
   closeSheet('sheet-order');
@@ -966,7 +966,7 @@ const CHECK_SVG='<svg class="icon" viewBox="0 0 24 24" style="width:22px;height:
 const ARROW_SVG='<svg class="icon" viewBox="0 0 24 24" style="width:22px;height:22px"><path d="M5 12h13M12.5 6l6 6-6 6"/></svg>';
 function renderConfirmed(){
   const o=lastOrder; if(!o) return;
-  const items=o.items.map(i=>`<div class="total-row small" style="padding:6px 0"><span>${i.qty} × ${esc(i.name)} <span style="color:#B08C9C">· ${esc(i.opt)}${i.pname?' · '+t('personal_in_cart')+': '+esc(i.pname):''}</span></span><span>${money(i.price*i.qty)}</span></div>`).join('');
+  const items=o.items.map(i=>`<div class="total-row small" style="padding:6px 0"><span>${i.qty} × ${esc(i.name)} <span style="color:#B08C9C">${i.opt?'· '+esc(i.opt):''}${i.pname?' · '+t('personal_in_cart')+': '+esc(i.pname):''}</span></span><span>${money(i.price*i.qty)}</span></div>`).join('');
   const payRows=[];
   if(DATA.settings.vodafone)payRows.push({lbl:t('voda'),val:DATA.settings.vodafone});
   if(DATA.settings.instapay)payRows.push({lbl:t('insta'),val:DATA.settings.instapay});
