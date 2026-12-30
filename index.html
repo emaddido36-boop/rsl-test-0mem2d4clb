@@ -742,11 +742,15 @@ const SB_URL='https://peusudfegfiedbyxispm.supabase.co';
 const SB_ANON='sb_publishable_8wFQcR76rwh8I6KHX0tfNA_zRVtTdL9';
 const SB_ON=!/^__/.test(SB_URL)&&!/^__/.test(SB_ANON);
 async function sbProducts(){
-  const r=await fetch(SB_URL.replace(/\/$/,'')+'/rest/v1/products?select=id,name_ar,name_en,price,box_price,category,desc_ar,desc_en,image_url,sort_order,is_new&published=eq.true&order=sort_order.asc,created_at.asc',{headers:{apikey:SB_ANON,Authorization:'Bearer '+SB_ANON},cache:'no-store'});
+  const r=await fetch(SB_URL.replace(/\/$/,'')+'/rest/v1/products?select=*&published=eq.true&order=sort_order.asc,created_at.asc',{headers:{apikey:SB_ANON,Authorization:'Bearer '+SB_ANON},cache:'no-store'});
   if(!r.ok) throw new Error('sb '+r.status);
   const rows=await r.json();
   if(!Array.isArray(rows)||!rows.length) throw new Error('sb empty');
-  return rows.map(p=>({id:p.id,ar:p.name_ar,en:p.name_en||'',price:p.price,boxPrice:p.box_price,cat:p.category,descAr:p.desc_ar||'',descEn:p.desc_en||'',img:p.image_url||'',isNew:!!p.is_new}));
+  return rows.map(p=>{
+    const gal=Array.isArray(p.image_urls)?p.image_urls.filter(Boolean):[];
+    const cover=p.image_url||gal[0]||'';
+    return {id:p.id,ar:p.name_ar,en:p.name_en||'',price:p.price,boxPrice:p.box_price,cat:p.category,descAr:p.desc_ar||'',descEn:p.desc_en||'',img:cover,imgs:(gal.length?gal:(cover?[cover]:[])),isNew:!!p.is_new};
+  });
 }
 async function loadData(){
   let live=null;
