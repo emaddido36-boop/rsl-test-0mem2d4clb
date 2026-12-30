@@ -388,6 +388,14 @@ html[lang="en"] .buyrow .btn,html[lang="en"] .foot-actions .btn{text-transform:u
 .admbar .acts2 .btn{min-height:38px;padding:8px 13px;font-size:11.5px}
 .iconbtn{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line-2);border-radius:5px;background:#fff;font-size:13px;line-height:1;color:#7D5567}
 .iconbtn:disabled{opacity:.3}
+.ph-strip{direction:ltr;display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 0}
+.ph-item{position:relative;width:92px;margin:0;border:1px solid var(--line-2);border-radius:6px;overflow:hidden;background:var(--pink3)}
+.ph-item img{width:100%;height:112px;object-fit:cover;display:block}
+.ph-cover{position:absolute;top:4px;left:4px;background:var(--deep);color:#fff;font-size:9px;padding:2px 6px;border-radius:3px}
+.ph-acts{display:flex;justify-content:space-between;gap:2px;padding:3px;background:#fff;border-top:1px solid var(--line)}
+.ph-acts .iconbtn{width:26px;height:24px;font-size:11px;border-radius:3px}
+.ph-acts .ph-del{color:#B31A5B}
+.ph-empty{border:1px dashed var(--line-2);border-radius:6px;padding:16px;text-align:center;font-size:11.5px;color:#B08C9C}
 .pv-wrap{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin:4px 0 6px;padding:12px;background:#FDF6F9;border:1px solid var(--line);border-radius:8px}
 .pv-card{width:172px;flex:none}
 .pv-card .grid{padding:0;gap:0;grid-template-columns:1fr}
@@ -459,7 +467,9 @@ const T = {
     cancel:'إلغاء', name_ar:'الاسم بالعربي', name_en:'الاسم بالإنجليزي',
     price:'السعر (ج.م)', box:'السعر بالبوكس (اختياري)', cat:'القسم',
     desc_ar:'الوصف بالعربي', desc_en:'الوصف بالإنجليزي',
-    photo:'الصورة', pick_photo:'اختاري صورة من الموبايل', change_photo:'تغيير الصورة',
+    photo:'الصور', pick_photo:'اختاري صورة من الموبايل', change_photo:'تغيير الصورة',
+    add_photo:'+ أضيفي صورة', photo_hint:'أول صورة هي الرئيسية — اللي تظهر في القائمة وفي اللينك. تقدر تضيفي أكتر من صورة وتظهر كلها في صفحة المنتج.',
+    cover:'رئيسية', no_photo:'مفيش صور لسه', photo_del:'حذف الصورة', move_back:'قدّميها', move_next:'أخّريها', photos_n:'صور',
     preview_hint:'بنصغّرها ونقصّها بنفس مقاس صور المتجر.', preview:'معاينة',
     up:'طلّعي فوق', down:'نزّلي تحت', order_err:'الترتيب ماتحفظش',
     new_prod:'منتج جديد', edit_prod:'تعديل منتج',
@@ -488,7 +498,9 @@ const T = {
     cancel:'Cancel', name_ar:'Name (Arabic)', name_en:'Name (English)',
     price:'Price (EGP)', box:'Price with box (optional)', cat:'Category',
     desc_ar:'Description (Arabic)', desc_en:'Description (English)',
-    photo:'Photo', pick_photo:'Choose a photo', change_photo:'Change photo',
+    photo:'Photos', pick_photo:'Choose a photo', change_photo:'Change photo',
+    add_photo:'+ Add a photo', photo_hint:'The first photo is the cover: it shows in the list and the link. Add more and they all appear on the product page.',
+    cover:'cover', no_photo:'No photos yet', photo_del:'Remove photo', move_back:'Move earlier', move_next:'Move later', photos_n:'photos',
     preview_hint:'Resized and cropped to the store photo size.', preview:'Preview',
     up:'Move up', down:'Move down', order_err:'Order not saved',
     new_prod:'New product', edit_prod:'Edit product',
@@ -585,13 +597,19 @@ async function api(path,opt,retried){
   try{ return JSON.parse(txt); }catch(e){ return null; }
 }
 
-const COLS='id,name_ar,name_en,price,box_price,category,desc_ar,desc_en,image_url,sort_order,is_new,published';
+const COLS='id,name_ar,name_en,price,box_price,category,desc_ar,desc_en,image_url,image_urls,sort_order,is_new,published';
 async function fetchProducts(){
   const rows = await api('/rest/v1/products?select='+COLS+'&order=sort_order.asc,created_at.asc');
   return Array.isArray(rows)?rows:[];
 }
 async function upsertProduct(row){
-  return api('/rest/v1/products',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(row)});
+  try{
+    return await api('/rest/v1/products',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(row)});
+  }catch(e){
+    if(String(e&&e.message||'').indexOf('image_urls')<0) throw e;
+    const slim=Object.assign({},row); delete slim.image_urls;
+    return api('/rest/v1/products',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(slim)});
+  }
 }
 async function patchProduct(id,patch){
   return api('/rest/v1/products?id=eq.'+encodeURIComponent(id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(patch)});
@@ -675,6 +693,25 @@ function importBoxHTML(){
   </div>`;
 }
 
+const coverOf=d=>{const ph=(d&&d.photos)||[];const f=ph.find(x=>x.url||x.data);return f?(f.url||f.data):'';};
+function photosHTML(d){
+  const ph=(d&&d.photos)||[];
+  if(!ph.length) return `<div class="ph-empty">${esc(t('no_photo'))}</div>`;
+  return ph.map((x,i)=>`<figure class="ph-item">
+      <img src="${esc(x.data||x.url)}" alt="">
+      ${i===0?`<span class="ph-cover">${esc(t('cover'))}</span>`:''}
+      <div class="ph-acts">
+        <button type="button" class="iconbtn" data-phup="${i}" ${i===0?'disabled':''} title="${esc(t('move_back'))}">←</button>
+        <button type="button" class="iconbtn" data-phdown="${i}" ${i===ph.length-1?'disabled':''} title="${esc(t('move_next'))}">→</button>
+        <button type="button" class="iconbtn ph-del" data-phdel="${i}" title="${esc(t('photo_del'))}">×</button>
+      </div>
+    </figure>`).join('');
+}
+function repaintPhotos(){
+  const d=state.editing; if(!d) return;
+  const strip=$('e-photos'); if(strip) strip.innerHTML=photosHTML(d);
+  const card=$('e-card'); if(card) card.innerHTML=cardHTML(d.row,coverOf(d));
+}
 function editorHTML(){
   const d = state.editing, p = d.row;
   return `<div class="box" id="adm-editor">
@@ -694,15 +731,11 @@ function editorHTML(){
       <div><label>${esc(t('desc_en'))}</label><textarea id="e-den" dir="ltr">${esc(p.desc_en||'')}</textarea></div>
     </div>
     <label>${esc(t('photo'))}</label>
-    <div class="pick">
-      <div class="prev" id="e-prev">${d.img?`<img src="${esc(d.img)}" alt="">`:'<span>—</span>'}</div>
-      <div>
-        <label class="file">${esc(d.img?t('change_photo'):t('pick_photo'))}<input id="e-photo" type="file" accept="image/*"></label>
-        <p class="hint" style="margin:8px 0 0">${esc(t('preview_hint'))}</p>
-      </div>
-    </div>
+    <div class="ph-strip" id="e-photos">${photosHTML(d)}</div>
+    <label class="file" style="margin-top:10px">${esc(t('add_photo'))}<input id="e-photo" type="file" accept="image/*" multiple></label>
+    <p class="hint" style="margin:8px 0 0">${esc(t('photo_hint'))}</p>
     <div class="pv-wrap">
-      <div class="pv-card"><div class="grid" id="e-card">${cardHTML(p,d.img)}</div></div>
+      <div class="pv-card"><div class="grid" id="e-card">${cardHTML(p,coverOf(d))}</div></div>
       <div class="pv-meta" id="e-meta"></div>
     </div>
     <div class="sticky-save">
@@ -736,7 +769,7 @@ function panelHTML(){
           ${p.image_url?`<img src="${esc(p.image_url)}" alt="" loading="lazy">`:'<div class="ph"></div>'}
           <div>
             <b>${esc(lang==='ar'?(p.name_ar||p.name_en):(p.name_en||p.name_ar))}</b>
-            <small>${esc(catName(p.category))} · ${p.price!=null?money(p.price):esc(t('no_price'))}${p.box_price!=null?' · '+esc(t('box_short'))+' '+money(p.box_price):''}</small>
+            <small>${esc(catName(p.category))} · ${p.price!=null?money(p.price):esc(t('no_price'))}${p.box_price!=null?' · '+esc(t('box_short'))+' '+money(p.box_price):''}${(Array.isArray(p.image_urls)&&p.image_urls.length>1)?' · '+num(p.image_urls.length)+' '+esc(t('photos_n')):''}</small>
           </div>
           <div class="acts">
             <button type="button" class="iconbtn" data-up="${i}" ${i===0?'disabled':''} aria-label="${esc(t('up'))}" title="${esc(t('up'))}">↑</button>
@@ -812,10 +845,7 @@ function bindEditor(){
   };
   ['e-ar','e-en','e-price','e-box','e-dar','e-den'].forEach(id=>{ const n=$(id); if(n) n.addEventListener('input',sync); });
   const cat = $('e-cat'); if(cat) cat.addEventListener('change',sync);
-  const photo = $('e-photo');
-  if(photo) photo.addEventListener('change', e=>{
-    const f = e.target.files && e.target.files[0];
-    if(!f) return;
+  const shrink = f => new Promise((resolve,reject)=>{
     const rd = new FileReader();
     rd.onload = ()=>{
       const im = new Image();
@@ -824,15 +854,38 @@ function bindEditor(){
         cv.width=cw; cv.height=ch;
         const k = Math.max(cw/im.width, ch/im.height), w=im.width*k, h=im.height*k;
         cv.getContext('2d').drawImage(im,(cw-w)/2,(ch-h)/2,w,h);
-        d.img = cv.toDataURL('image/webp',0.8);
-        d.newImage = d.img;
-        const pv = $('e-prev'); if(pv) pv.innerHTML = `<img src="${d.img}" alt="">`;
-        paintPreview();
+        resolve(cv.toDataURL('image/webp',0.8));
       };
-      im.onerror = ()=>toast(t('up_err'));
+      im.onerror = ()=>reject(new Error(t('up_err')));
       im.src = rd.result;
     };
+    rd.onerror = ()=>reject(new Error(t('up_err')));
     rd.readAsDataURL(f);
+  });
+  const photo = $('e-photo');
+  if(photo) photo.addEventListener('change', async e=>{
+    const files = [...((e.target.files)||[])];
+    if(!files.length) return;
+    try{
+      for(const f of files){
+        const data = await shrink(f);
+        d.photos.push({url:'', data:data});
+      }
+      repaintPhotos();
+    }catch(err){ toast(msgOf(err)); }
+    e.target.value='';
+  });
+  const strip = $('e-photos');
+  if(strip) strip.addEventListener('click', e=>{
+    const b = e.target.closest('button'); if(!b) return;
+    const ph = d.photos;
+    if(b.dataset.phup!==undefined){
+      const i = +b.dataset.phup; if(i>0){ const t2=ph[i-1]; ph[i-1]=ph[i]; ph[i]=t2; repaintPhotos(); }
+    } else if(b.dataset.phdown!==undefined){
+      const i = +b.dataset.phdown; if(i<ph.length-1){ const t2=ph[i+1]; ph[i+1]=ph[i]; ph[i]=t2; repaintPhotos(); }
+    } else if(b.dataset.phdel!==undefined){
+      ph.splice(+b.dataset.phdel,1); repaintPhotos();
+    }
   });
   const save = $('e-save'); if(save) save.addEventListener('click', saveDraft);
   const cancel = $('e-cancel'); if(cancel) cancel.addEventListener('click', ()=>{ state.editing=null; render(); });
@@ -841,7 +894,7 @@ function bindEditor(){
 
 function paintPreview(){
   const d = state.editing; if(!d) return;
-  const card = $('e-card'); if(card) card.innerHTML = cardHTML(d.row, d.img);
+  const card = $('e-card'); if(card) card.innerHTML = cardHTML(d.row, coverOf(d));
   const meta = $('e-meta');
   if(meta){
     const p = d.row;
@@ -855,7 +908,8 @@ function openEditor(idx){
     category:'necklaces', desc_ar:'', desc_en:'', image_url:'', sort_order:(state.products.length+1)*10,
     is_new:true, published:true
   };
-  state.editing = { row:Object.assign({},p), img:p.image_url||'', newImage:null, isNew:idx<0 };
+  const start = (Array.isArray(p.image_urls) && p.image_urls.length) ? p.image_urls.slice() : (p.image_url ? [p.image_url] : []);
+  state.editing = { row:Object.assign({},p), photos:start.map(u=>({url:u, data:null})), orig:start.slice(), isNew:idx<0 };
   render();
   const box = $('adm-editor'); if(box) box.scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -872,11 +926,14 @@ async function saveDraft(){
   const btn = $('e-save');
   if(btn){ btn.disabled=true; btn.textContent=t('saving'); }
   try{
-    if(d.newImage){
-      const old = row.image_url;
-      row.image_url = await uploadImage(d.newImage, row.id);
-      if(old && old!==row.image_url) removeImage(old);
+    const urls = [];
+    for(const ph of (d.photos||[])){
+      if(ph.data) urls.push(await uploadImage(ph.data, row.id));
+      else if(ph.url) urls.push(ph.url);
     }
+    row.image_urls = urls;
+    row.image_url = urls[0] || '';
+    for(const old of (d.orig||[])){ if(old && urls.indexOf(old)<0) removeImage(old); }
     await upsertProduct(row);
     state.products = await fetchProducts();
     state.editing = null; state.err='';
@@ -896,6 +953,7 @@ async function delProduct(idx){
   try{
     await removeProduct(p.id);
     if(p.image_url) removeImage(p.image_url);
+    if(Array.isArray(p.image_urls)) p.image_urls.forEach(u=>{ if(u!==p.image_url) removeImage(u); });
     state.products = await fetchProducts();
     if(state.editing && state.editing.row.id===p.id) state.editing=null;
     render(); toast(t('deleted'));
@@ -937,7 +995,7 @@ async function importNow(){
         id:p.id||('p'+i), name_ar:p.ar||p.en||'—', name_en:p.en||'',
         price:p.price!=null?p.price:null, box_price:p.boxPrice!=null?p.boxPrice:null,
         category:p.cat||'necklaces', desc_ar:p.descAr||'', desc_en:p.descEn||'',
-        image_url:img, sort_order:i*10, is_new:!!p.isNew, published:true
+        image_url:img, image_urls:(img?[img]:[]), sort_order:i*10, is_new:!!p.isNew, published:true
       });
     }
     state.products = await fetchProducts();
